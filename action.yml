@@ -7,7 +7,7 @@ branding:
 
 inputs:
   api-key:
-    description: Routara API key (sk-or-v1-...). Get one free at https://routara.ai/#auth
+    description: Routara API key (sk-or-v1-...). Get one free at https://routara.ai/auth?mode=register
     required: true
   target-lang:
     description: Target locale code (e.g. en, ja, zh-CN, de)
