@@ -1,28 +1,17 @@
-# Routara JSON Translate 鈥?GitHub Action
+# Routara JSON Translate for GitHub Actions
 
 [![GitHub release](https://img.shields.io/github/v/release/36412749-collab/json-translate-action)](https://github.com/36412749-collab/json-translate-action/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
 
-Translate JSON i18n locale files in CI/CD with **AST key-path validation** and **automatic repair** 鈥?not generic ChatGPT copy-paste.
+Translate JSON locale files in GitHub Actions with [Routara](https://routara.ai/tools/json-translate?utm_source=github_action&utm_medium=repository&utm_campaign=json_i18n). Compare source and output key paths before committing a translation.
 
-![ChatGPT vs Routara JSON translation](assets/chatgpt-vs-routara.svg)
+## Check a translation before running CI
 
-## Why not ChatGPT?
+1. Start with a small locale containing nested keys, placeholders and one URL. [Try the browser tool](https://routara.ai/tools/json-translate?utm_source=github_action&utm_medium=example&utm_campaign=json_i18n) with non-sensitive sample strings.
+2. [Check keys, placeholders and types](https://routara.ai/guides/json-translation?utm_source=github_action&utm_medium=repository&utm_campaign=json_i18n) and review the target language in context.
+3. [Create a Routara key](https://routara.ai/auth?mode=register&returnTo=%2Fapp&utm_source=github_action&utm_medium=repository&utm_campaign=json_i18n) and store it as a GitHub Actions secret. Review pricing and account eligibility before running a workflow.
 
-| | Generic ChatGPT | **Routara JSON Translate** |
-|---|---|---|
-| Key paths | Often renamed or dropped | **Validated** 鈥?every path must match |
-| Output format | Wrapped in ` ```json ` fences | **Auto-stripped**, valid JSON only |
-| Failed structure | Manual fix | **Auto-repair retry** (1 round) |
-| CI integration | Copy-paste | **Native GitHub Action** |
-| Large repos | HTTP timeout risk | **Async queue** + ZIP download |
-| Cost to try | ChatGPT Plus | **Free tier** + **$1 promo credit** on signup |
-
-**Get started:** [routara.ai/#auth](https://routara.ai/#auth) 鈥?sign up, create an API key (`sk-or-v1-...`), receive **$1 promo credit** to test routing and tools.
-
-**Live tool:** [routara.ai/tools/json-translate](https://routara.ai/tools/json-translate)
-
----
+The Action takes an origin, `https://api.routara.ai`, and builds its own path. In an OpenAI SDK application the base URL includes the version prefix, `https://api.routara.ai/v1`. See the [Python and Node.js examples](https://github.com/36412749-collab/routara-mcp/tree/main/examples/openai-sdk-migration).
 
 ## Quick start
 
@@ -31,9 +20,9 @@ name: Translate locale JSON
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'locales/**.json'
+
+permissions:
+  contents: read
 
 jobs:
   i18n:
@@ -42,19 +31,19 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Translate JSON with Routara
-        uses: 36412749-collab/json-translate-action@v1
+        uses: 36412749-collab/json-translate-action@v1.0.1
         with:
           api-key: ${{ secrets.ROUTARA_API_KEY }}
           target-lang: en
           glob: 'locales/**/*.json'
 
-      - name: Commit translations
-        uses: stefanzweifel/git-auto-commit-action@v5
+      - name: Save translated files for review
+        uses: actions/upload-artifact@v4
         with:
-          commit_message: 'chore(i18n): update locale JSON via Routara'
+          name: translated-locales
+          path: locales/
 ```
 
-> Marketplace publish: GitHub repo 鈫?**Actions** tab 鈫?**Publish to Marketplace** (one-time, requires maintainer login). See [Marketplace guide](https://github.com/36412749-collab/json-translate-action#quick-start).
 
 ---
 
@@ -62,14 +51,14 @@ jobs:
 
 | Input | Required | Default | Description |
 |-------|----------|---------|-------------|
-| `api-key` | 鉁?| 鈥?| Routara API key (`sk-or-v1-...`) |
-| `target-lang` | 鉁?| 鈥?| Target locale (`en`, `ja`, `zh-CN`, 鈥? |
+| `api-key` | Yes | - | Routara API key (`sk-or-v1-...`) |
+| `target-lang` | Yes | - | Output locale such as `en`, `ja` or `zh-CN` |
 | `glob` | | `**/*.json` | Bash globstar pattern |
 | `api-base` | | `https://api.routara.ai` | API base URL |
 | `locale` | | `en` | `Accept-Language` for API errors |
 | `fail-on-validation` | | `false` | Fail step on validation warnings |
-| `async-mode` | | `auto` | `auto` / `true` / `false` 鈥?async for large batches |
-| `max-files-per-request` | | `5` | Sync chunk size (free tier cap) |
+| `async-mode` | | `auto` | `auto` / `true` / `false` - async for large batches |
+| `max-files-per-request` | | `5` | Sync chunk size |
 | `poll-seconds` | | `5` | Async job poll interval |
 | `poll-timeout-seconds` | | `1800` | Max async wait (30 min) |
 
@@ -86,8 +75,8 @@ jobs:
 ## How it works
 
 1. **Match** JSON files via glob.
-2. **Sync mode** (鈮? files by default): chunked `POST /v1/tools/json-translate/batch`.
-3. **Async mode** (>5 files or `async-mode: true`): `POST .../batch/async` 鈫?poll job 鈫?download ZIP.
+2. **Sync mode** (up to 5 files by default): chunked `POST /v1/tools/json-translate/batch`.
+3. **Async mode** (>5 files or `async-mode: true`): `POST .../batch/async` then poll job then download ZIP.
 4. **Validate** each output: JSON key paths must match source; failed runs trigger one repair retry.
 5. **Write** translated files in place (same paths as matched).
 
@@ -96,7 +85,7 @@ jobs:
 ## Async mode for large monorepos
 
 ```yaml
-- uses: 36412749-collab/json-translate-action@v1
+- uses: 36412749-collab/json-translate-action@v1.0.1
   with:
     api-key: ${{ secrets.ROUTARA_API_KEY }}
     target-lang: de
@@ -105,28 +94,21 @@ jobs:
     poll-timeout-seconds: '3600'
 ```
 
-Async jobs run on Routara's Redis worker queue 鈥?no gateway timeout on 50+ file batches.
+Async mode submits a job and polls for its result. Set a timeout that fits your workflow.
 
 ---
 
 ## Limits
 
-| Tier | Sync batch | Async batch | Daily tool runs |
-|------|------------|-------------|-----------------|
-| Free (verified email) | 5 files/request | 20 files/job | 30/day per tool |
-| VIP | 10 files/request | 100 files/job | Unlimited |
-
-Verify your email at [routara.ai](https://routara.ai) to unlock the full free daily quota.
-
----
+Check your [current account and pricing](https://routara.ai/pricing?utm_source=github_action&utm_medium=repository&utm_campaign=json_i18n) before submitting large batches. Review output diffs before committing. Keep keys and private application data out of logs.
 
 ## Related
 
 - [Markdown translate](https://routara.ai/tools/markdown-translate)
 - [SRT subtitle translate](https://routara.ai/tools/srt-translate)
-- [MCP for Cursor](https://github.com/36412749-collab/routara-mcp) 鈥?`npx -y routara-mcp`
-- API docs 鈥?[routara.ai/#docs](https://routara.ai/#docs)
+- [MCP for Cursor](https://github.com/36412749-collab/routara-mcp) - `npx -y routara-mcp`
+- API docs - [routara.ai/docs](https://routara.ai/docs)
 
 ## License
 
-MIT 鈥?Routara 漏 2026
+MIT © 2026 Routara
